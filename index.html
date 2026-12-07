@@ -22,7 +22,7 @@ button{width:100%;min-height:50px;border:0;border-radius:12px;background:#395FB5
  <h1>Dimensionamento e Orçamento</h1><p class="sub">Transportes Especiais · acesso restrito à equipe</p>
  <form id="f" autocomplete="on">
   <input type="text" name="username" value="transpes" autocomplete="username" hidden>
-  <label class="l" for="pw">Senha da equipe</label>
+  <label class="l" for="pw">Senha da equipe <span style="font-weight:400;color:#8a93a6">(maiúsculas, espaços e hifens não importam)</span></label>
   <input id="pw" type="password" autocomplete="current-password" required>
   <label class="lem"><input type="checkbox" id="lem" checked> Lembrar neste aparelho</label>
   <button id="go" type="submit">Entrar</button>
@@ -37,8 +37,9 @@ button{width:100%;min-height:50px;border:0;border-radius:12px;background:#395FB5
  var K='tp-chave', E=null;
  function b64(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0);});}
  function tob64(u){var s='';u=new Uint8Array(u);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s);}
- function carrega(){return E?Promise.resolve(E):fetch('app.enc',{cache:'no-cache'}).then(function(r){if(!r.ok)throw new Error('http');return r.json();}).then(function(j){E=j;return j;});}
- function deriva(pw,j){return crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']).then(function(k){return crypto.subtle.deriveBits({name:'PBKDF2',salt:b64(j.salt),iterations:j.it,hash:'SHA-256'},k,256);});}
+ function carrega(novo){return E&&!novo?Promise.resolve(E):fetch('app.enc?v='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('http');return r.json();}).then(function(j){E=j;return j;});}
+ function norm(t){return String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');}
+ function deriva(pw,j){return crypto.subtle.importKey('raw',new TextEncoder().encode(norm(pw)),'PBKDF2',false,['deriveBits']).then(function(k){return crypto.subtle.deriveBits({name:'PBKDF2',salt:b64(j.salt),iterations:j.it,hash:'SHA-256'},k,256);});}
  function abre(raw,j){return crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']).then(function(k){return crypto.subtle.decrypt({name:'AES-GCM',iv:b64(j.iv)},k,b64(j.ct));}).then(function(pt){return new TextDecoder().decode(pt);});}
  function mostra(html){document.open();document.write(html);document.close();}
  function err(t){document.getElementById('err').textContent=t;document.getElementById('go').disabled=false;document.getElementById('card').querySelector('form').style.display='';document.getElementById('carregando').style.display='none';}
@@ -47,7 +48,9 @@ button{width:100%;min-height:50px;border:0;border-radius:12px;background:#395FB5
  if(salvo){document.querySelector('form').style.display='none';document.getElementById('carregando').style.display='block';
   carrega().then(function(j){if(salvo.salt!==j.salt)throw new Error('senha');return abre(b64(salvo.k),j);}).then(mostra).catch(function(e){try{localStorage.removeItem(K);}catch(_){}err(e&&e.message==='http'?'Sem conexão para baixar o aplicativo.':'A senha mudou – digite a nova senha.');});}
  document.getElementById('f').addEventListener('submit',function(ev){ev.preventDefault();ocupado();var pw=document.getElementById('pw').value;
-  carrega().then(function(j){return deriva(pw,j).then(function(raw){return abre(raw,j).then(function(html){if(document.getElementById('lem').checked){try{localStorage.setItem(K,JSON.stringify({salt:j.salt,k:tob64(raw)}));}catch(e){}}mostra(html);});});})
+  function tenta(j){return deriva(pw,j).then(function(raw){return abre(raw,j).then(function(html){if(document.getElementById('lem').checked){try{localStorage.setItem(K,JSON.stringify({salt:j.salt,k:tob64(raw)}));}catch(e){}}mostra(html);});});}
+  // se falhar, baixa o arquivo de novo (pode ter chegado uma versão nova) e tenta mais uma vez
+  carrega().then(function(j){return tenta(j).catch(function(e){if(e&&e.message==='http')throw e;return carrega(true).then(tenta);});})
   .catch(function(e){err(e&&e.message==='http'?'Sem conexão para baixar o aplicativo.':'Senha incorreta.');});});
 })();
 </script></body></html>
