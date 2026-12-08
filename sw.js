@@ -1,5 +1,5 @@
 // cache para abrir sem internet; com internet busca sempre a versão mais nova (rede primeiro)
-const C = 'tp-a8b9639f091d';
+const C = 'tp-5edc0b44aeac';
 const ARQ = ['./', './index.html', './app.enc', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(ARQ)).catch(() => {})); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())));
